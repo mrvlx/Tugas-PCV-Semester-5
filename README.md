@@ -76,4 +76,126 @@ Program pengolahan citra grayscale yang berisi:
 #### Output
  
 <img src="Output/2-ti-eq.py/ini pcv2.png" width="700">
+
 ---
+
+### 3-Filter-Spasial
+Program filter spasial pada citra grayscale yang berisi:
+
+1. **Kernel Manual (tanpa `cv2.getGaussianKernel`, `cv2.Sobel`, dll)**
+   - **Mean 3x3**: semua bobot `1/9`
+   - **Gaussian 3x3**: bobot `[[1,2,1],[2,4,2],[1,2,1]] / 16`
+   - **Sobel X & Sobel Y**: deteksi tepi arah horizontal dan vertikal
+   - **Laplacian**: `[[0,1,0],[1,-4,1],[0,1,0]]`, deteksi tepi orde dua
+   - **Sharpening**: `[[0,-1,0],[-1,5,-1],[0,-1,0]]` (identitas dikurangi Laplacian)
+2. **Fungsi Filter Manual (tanpa `cv2.filter2D` / `cv2.medianBlur`)**
+   - **Korelasi**: zero padding, lalu jumlahkan citra yang digeser dikali bobot kernel (loop hanya sebanyak elemen kernel, sisanya operasi vektor NumPy)
+   - **Median**: padding `edge`, tumpuk 9 citra geseran, lalu ambil median per piksel dengan `np.median`
+   - **Magnitudo Sobel**: `sqrt(Gx² + Gy²)`
+   - **Normalisasi**: hasil deteksi tepi diskalakan ke 0–255 agar terlihat jelas
+3. **Visualisasi**
+   - Grid 3x3: Asli, Mean, Gaussian, Median, Sobel X, Sobel Y, Magnitudo Sobel, Laplacian, Sharpened
+
+#### Output
+
+<img src="Output/3-filter-spasial/Figure_1.png" width="700">
+
+---
+
+### 4-Model-Warna
+Program konversi model warna yang seluruhnya dihitung manual (tanpa `cv2.cvtColor`), berisi:
+
+1. **Persiapan**
+   - Citra dibaca sebagai BGR lalu dibalik ke RGB dengan slicing `img[:, :, ::-1]`
+   - Nilai dinormalisasi ke rentang 0–1 agar sesuai dengan rumus teori
+2. **RGB → CMYK**
+   - `K = 1 - max(R, G, B)`
+   - `C = (1 - K - R) / (1 - K)`, begitu juga M (dari G) dan Y (dari B)
+   - Penanganan pembagian nol pada piksel hitam pekat
+3. **RGB → HSV**
+   - `V = max(R, G, B)`, `S = (max - min) / max`
+   - Hue dihitung per sektor tergantung kanal mana yang paling besar (R, G, atau B)
+4. **RGB → HSI**
+   - `I = (R + G + B) / 3`, `S = 1 - 3·min(R, G, B) / (R + G + B)`
+   - Hue memakai rumus `arccos` (`θ` jika `B ≤ G`, `360° - θ` jika `B > G`)
+5. **Konversi Balik (Verifikasi)**
+   - CMYK → RGB, HSV → RGB, dan HSI → RGB dihitung kembali secara manual
+   - Galat maksimum terhadap citra asli dicetak ke terminal (idealnya ≈ 0)
+6. **Visualisasi**
+   - Grid 4x4: baris RGB (asli + kanal R, G, B), baris CMYK (C, M, Y, K), baris HSV (H, S, V + hasil balik), baris HSI (H, S, I + hasil balik)
+   - Hue (0–360°) dinormalisasi ke 0–255 agar dapat ditampilkan sebagai grayscale
+
+#### Output
+
+<img src="Output/4-model-warna/Figure_1.png" width="700">
+
+---
+
+### 5-Morphology
+Program operasi morfologi pada citra biner yang berisi:
+
+1. **Binerisasi Manual**
+   - `np.where(img >= 128, 255, 0)`, karena efek morfologi paling jelas terlihat pada citra biner
+2. **Structuring Element (SE) Manual**
+   - Kotak 3x3 dan kotak 5x5 (matriks 0/1, hanya posisi bernilai 1 yang dipakai)
+3. **Operasi Morfologi Manual (tanpa `cv2.erode` / `cv2.dilate` / `cv2.morphologyEx`)**
+   - **Erosi**: nilai minimum tetangga yang terkena SE (objek putih menyusut)
+   - **Dilasi**: nilai maksimum tetangga yang terkena SE (objek putih melebar)
+   - **Opening**: erosi lalu dilasi, membuang bintik putih kecil
+   - **Closing**: dilasi lalu erosi, menambal lubang hitam kecil
+   - **Gradien Morfologi**: `dilasi - erosi`, menghasilkan tepi objek
+   - **Implementasi**: tumpuk citra geseran sesuai SE lalu ambil `min`/`max`; padding diisi 255 untuk erosi dan 0 untuk dilasi agar tepi citra tidak rusak
+4. **Verifikasi Sifat Morfologi** (dicetak ke terminal)
+   - Jumlah piksel putih pada citra biner, hasil erosi, dan hasil dilasi
+   - Sifat `erosi ≤ biner ≤ dilasi`
+   - Opening dan closing bersifat idempoten (diterapkan dua kali hasilnya sama)
+5. **Visualisasi**
+   - Grid 3x3: Asli, Biner, Erosi 3x3, Dilasi 3x3, Opening 3x3, Closing 3x3, Erosi 5x5, Dilasi 5x5, Gradien
+
+> **Catatan:** pada citra ini latar belakangnya putih dan garisnya hitam, sehingga erosi justru membuat garis hitam terlihat lebih tebal, sedangkan dilasi membuat garis hitam menipis atau hilang. SE 5x5 memberi efek yang lebih kuat dibanding 3x3.
+
+#### Output
+
+<img src="Output/5-morphology/Figure_23.png" width="700">
+
+---
+
+## Cara Menjalankan
+
+Install library yang dibutuhkan:
+
+```bash
+pip install opencv-python numpy matplotlib
+```
+
+Jalankan dari **root folder repository** (karena `1-Intro.py` dan `2-ti-eq.py` membaca gambar dari path relatif `Tugas Live Code/image.png`):
+
+```bash
+python "Tugas Live Code/1-Intro.py"
+python "Tugas Live Code/2-ti-eq.py"
+python "Tugas Live Code/3-filter-spasial.py"
+python "Tugas Live Code/4-model-warna.py"
+python "Tugas Live Code/5-morphology.py"
+```
+
+Script 3–5 mencari `image.png` otomatis di folder script, jadi bisa dijalankan dari folder mana saja.
+
+## Struktur Folder
+
+```
+Tugas-PCV-Semester-5/
+├── README.md
+├── Tugas Live Code/
+│   ├── image.png
+│   ├── 1-Intro.py
+│   ├── 2-ti-eq.py
+│   ├── 3-filter-spasial.py
+│   ├── 4-model-warna.py
+│   └── 5-morphology.py
+└── Output/
+    ├── 1-intro/
+    ├── 2-ti-eq.py/
+    ├── 3-filter-spasial/
+    ├── 4-model-warna/
+    └── 5-morphology/
+```
